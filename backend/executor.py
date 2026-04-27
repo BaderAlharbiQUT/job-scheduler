@@ -2,7 +2,7 @@
 executor.py
 
 Runs jobs concurrently using threads.
-Supports priority-based job ordering.
+Supports priority-based job ordering and job logs.
 """
 
 import threading
@@ -14,63 +14,61 @@ from errors import JobExecutionError
 
 class Executor:
     def __init__(self, jobs, manager):
-        # Store the list of jobs
+        # Save jobs and manager
         self.jobs = jobs
-
-        # Store the TaskManager
         self.manager = manager
-
-        # Store all threads here
         self.threads = []
 
     def _ts(self):
-        # Return a timestamp string for logging
+        # Current time for logging
         return datetime.now().strftime("%H:%M:%S")
 
     def run_job(self, job):
         try:
-            # Print start message
-            print(f"[{self._ts()}] Executing job {job.job_id} ({job.description})...")
+            # Add and print start log
+            start_message = f"[{self._ts()}] Executing job {job.job_id} ({job.description})..."
+            print(start_message)
+            job.add_log(start_message)
 
             # Simulate processing time
             time.sleep(random.randint(1, 3))
 
-            # Randomly fail some jobs to test exception handling
+            # Random failure test
             if random.random() < 0.3:
                 raise JobExecutionError(job.job_id)
 
-            # Execute the actual job
+            # Run the job
             job.execute()
 
-            # Mark job as completed
-            job.mark_done()
+            # Add success log
+            success_message = f"[{self._ts()}] Completed job {job.job_id}."
+            print(success_message)
+            job.add_log(success_message)
 
         except JobExecutionError as e:
-            # Mark failed status on the job
             job.status = "failed"
-            print(f"[{self._ts()}] Error in job {job.job_id}: {e}")
+            error_message = f"[{self._ts()}] Error in job {job.job_id}: {e}"
+            print(error_message)
+            job.add_log(error_message)
 
         finally:
-            # Rebuild job groups inside TaskManager after status change
+            # Refresh TaskManager status groups
             self.manager.jobs_by_status.clear()
             for j in self.jobs:
                 self.manager.add_job(j)
 
     def run(self):
-        # Sort jobs by priority
-        # Jobs without a priority attribute get priority 0
+        # Sort by priority if available
         sorted_jobs = sorted(
             self.jobs,
             key=lambda job: getattr(job, "priority", 0),
             reverse=True
         )
 
-        # Create and start one thread for each job
         for job in sorted_jobs:
             t = threading.Thread(target=self.run_job, args=(job,))
             self.threads.append(t)
             t.start()
 
-        # Wait until all threads finish
         for t in self.threads:
             t.join()
