@@ -1,7 +1,7 @@
 """
 app.py
 
-Build jobs using JobFactory, run them, and print a summary with logs.
+Build jobs using JobFactory, run them, and print a summary with logs and timing.
 """
 
 from job_factory import JobFactory
@@ -22,7 +22,6 @@ def build_jobs():
 
 if __name__ == "__main__":
     jobs = build_jobs()
-
     manager = TaskManager()
 
     for job in jobs:
@@ -35,8 +34,12 @@ if __name__ == "__main__":
     print(f"Completed: {len(manager.get_jobs_by_status('completed'))}")
     print(f"Failed: {len(manager.get_jobs_by_status('failed'))}")
 
-    print("\n=== JOB LOGS ===")
+    print("\n=== JOB LOGS & TIMING ===")
     for job in jobs:
         print(f"\nJob {job.job_id} - {job.description} - Status: {job.status}")
+        print(f"Start Time: {job.start_time}")
+        print(f"End Time: {job.end_time}")
+        print(f"Duration: {job.duration:.2f} seconds" if job.duration is not None else "Duration: N/A")
+
         for log in job.get_logs():
             print(f"  - {log}")
