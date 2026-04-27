@@ -4,25 +4,20 @@ Build a few jobs, register them, run them, print a summary.
 """
 
 
-from models import EmailJob, DataProcessingJob
-
+from models import EmailJob, DataProcessingJob, PriorityJob
 from task_manager import TaskManager
 
 from executor import Executor
 
 
 def build_jobs():
-
     return [
-
         EmailJob(1, "user@example.com"),
-
         DataProcessingJob(2, "dataset_A"),
-
-        EmailJob(3, "admin@example.com"),
-
-        DataProcessingJob(4, "dataset_B"),
-
+        PriorityJob(3, "Critical security alert", 10),
+        PriorityJob(4, "Urgent backup task", 7),
+        EmailJob(5, "admin@example.com"),
+        DataProcessingJob(6, "dataset_B"),
     ]
 
 

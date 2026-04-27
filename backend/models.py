@@ -76,4 +76,20 @@ class DataProcessingJob(Job):
 
         print(f"Processing dataset {self.dataset}...")
 
-        # FIX (models.py): removed self.mark_done() here — same reason as EmailJob above.
+ # FIX (models.py): removed self.mark_done() here — same reason as EmailJob above.
+# PriorityJob is a new child class of Job
+# It adds a priority value so the scheduler can run important jobs first
+
+class PriorityJob(Job):
+    def __init__(self, job_id, description, priority):
+        # Call the parent constructor
+        super().__init__(job_id, description)
+
+        # Store the priority level
+        # Higher number = more important
+        self.priority = priority
+
+    def execute(self):
+        # Simulate doing a priority task
+        print(f"Running priority job {self.job_id} with priority {self.priority}: {self.description}")
+        self.mark_done()
