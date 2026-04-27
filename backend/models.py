@@ -1,79 +1,93 @@
 """
 models.py
-Defines the Job hierarchy (parent + child classes).
-Polymorphism: each subclass implements its own execute().
+
+Defines the Job classes for the scheduler.
+This version adds encapsulation and internal job logs.
 """
 
 
 class Job:
+    def __init__(self, job_id, description):
+        # Private attributes
+        self._job_id = job_id
+        self._description = description
+        self._status = "pending"
+        self._logs = []
 
-    """Parent/base class shared by all job types."""
+    # Getter for job_id
+    @property
+    def job_id(self):
+        return self._job_id
 
-    def __init__(self, job_id: int, description: str) -> None:
+    # Getter for description
+    @property
+    def description(self):
+        return self._description
 
-        self.job_id = job_id
+    # Getter for status
+    @property
+    def status(self):
+        return self._status
 
-        self.description = description
+    # Setter for status
+    @status.setter
+    def status(self, new_status):
+        self._status = new_status
 
-        self.status = "pending"
+    # Add one log message
+    def add_log(self, message):
+        self._logs.append(message)
 
+    # Return all logs
+    def get_logs(self):
+        return self._logs
 
-    def execute(self) -> None:
+    # Mark job as done
+    def mark_done(self):
+        self._status = "completed"
+        self.add_log("Job marked as completed.")
 
-        """Must be overridden by subclasses."""
-
-        raise NotImplementedError("Each job must implement its own execution logic.")
-
-
-    def mark_done(self) -> None:
-
-        self.status = "completed"
-
-
-    def __repr__(self) -> str:
-
-        return f"<Job id={self.job_id} status={self.status}desc='{self.description}'>"
-
+    # Base execute method
+    def execute(self):
+        raise NotImplementedError("Subclasses must implement execute().")
 
 
 class EmailJob(Job):
-
-    """Child class: sends an email."""
-
-    def __init__(self, job_id: int, recipient: str) -> None:
-
-        # super() calls parent constructor (DRY)
-
+    def __init__(self, job_id, recipient):
         super().__init__(job_id, f"Send email to {recipient}")
+        self._recipient = recipient
 
-        self.recipient = recipient
-
-
-    def execute(self) -> None:
-
-        print(f"Sending email to {self.recipient}...")
-
-        # FIX (models.py): removed self.mark_done() here.
-        # Previously mark_done() set job.status="completed" inside execute(),
-        # so update_status() in executor.py searched the wrong bucket and
-        # added a duplicate — causing Pending:4, Completed:4 in the summary.
-        # Status is now managed exclusively by TaskManager.update_status().
-
+    def execute(self):
+        self.add_log(f"Sending email to {self._recipient}.")
+        print(f"Email sent to {self._recipient}")
+        self.mark_done()
 
 
 class DataProcessingJob(Job):
+    def __init__(self, job_id, dataset_name):
+        super().__init__(job_id, f"Process dataset {dataset_name}")
+        self._dataset_name = dataset_name
 
-    """Child class: processes a dataset."""
-
-    def __init__(self, job_id: int, dataset: str) -> None:
-
-        super().__init__(job_id, f"Process dataset {dataset}")
-
-        self.dataset = dataset
+    def execute(self):
+        self.add_log(f"Processing dataset {self._dataset_name}.")
+        print(f"Dataset {self._dataset_name} processed")
+        self.mark_done()
 
 
-    def execute(self) -> None:
+class PriorityJob(Job):
+    def __init__(self, job_id, description, priority):
+        super().__init__(job_id, description)
+        self._priority = priority
 
-        print(f"Processing dataset {self.dataset}...")
+    @property
+    def priority(self):
+        return self._priority
 
-        # FIX (models.py): removed self.mark_done() here — same reason as EmailJob above.
+    def execute(self):
+        self.add_log(
+            f"Running priority job with priority level {self._priority}."
+        )
+        print(
+            f"Running priority job {self.job_id} with priority {self._priority}: {self.description}"
+        )
+        self.mark_done()

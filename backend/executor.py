@@ -1,86 +1,74 @@
 """
 executor.py
-Runs jobs concurrently using threads to simulate a scheduler.
-- Random delay: simulates work
-- Random failure: exercises exception handling
+
+Runs jobs concurrently using threads.
+Supports priority-based job ordering and job logs.
 """
 
-
 import threading
-
 import time
-
 import random
-
 from datetime import datetime
-
-from typing import List
-
 from errors import JobExecutionError
-
-from models import Job
 
 
 class Executor:
-
-    # FIX (executor.py): added 'manager' parameter so Executor can update
-    # job statuses in TaskManager after each job succeeds or fails.
-    # Previously Executor had no reference to manager, so statuses were never updated.
-    def __init__(self, jobs: List[Job], manager) -> None:
-
+    def __init__(self, jobs, manager):
+        # Save jobs and manager
         self.jobs = jobs
-
         self.manager = manager
+        self.threads = []
 
-
-    def _ts(self) -> str:
-
+    def _ts(self):
+        # Current time for logging
         return datetime.now().strftime("%H:%M:%S")
 
-
-    def run_job(self, job: Job) -> None:
-
+    def run_job(self, job):
         try:
+            # Add and print start log
+            start_message = f"[{self._ts()}] Executing job {job.job_id} ({job.description})..."
+            print(start_message)
+            job.add_log(start_message)
 
-            print(f"[{self._ts()}] Executing job {job.job_id} ({job.description})...")
+            # Simulate processing time
+            time.sleep(random.randint(1, 3))
 
-            time.sleep(random.uniform(1, 3))
-
-            if random.random() < 0.2:  # ~20% simulated failure
-
+            # Random failure test
+            if random.random() < 0.3:
                 raise JobExecutionError(job.job_id)
 
-
+            # Run the job
             job.execute()
 
-            # FIX (executor.py): update manager AFTER execute() succeeds,
-            # so the job moves from "pending" -> "completed" in TaskManager.
-            self.manager.update_status(job, "completed")
-
-            print(f"[{self._ts()}] Completed job {job.job_id}.")
+            # Add success log
+            success_message = f"[{self._ts()}] Completed job {job.job_id}."
+            print(success_message)
+            job.add_log(success_message)
 
         except JobExecutionError as e:
+            job.status = "failed"
+            error_message = f"[{self._ts()}] Error in job {job.job_id}: {e}"
+            print(error_message)
+            job.add_log(error_message)
 
-            # FIX (executor.py): mark failed jobs in manager so they appear
-            # in the summary under "failed" instead of staying as "pending".
-            self.manager.update_status(job, "failed")
+        finally:
+            # Refresh TaskManager status groups
+            self.manager.jobs_by_status.clear()
+            for j in self.jobs:
+                self.manager.add_job(j)
 
-            print(f"[{self._ts()}] Error in job {e.job_id}: {e}")
+    def run(self):
+        # Sort by priority if available
+        sorted_jobs = sorted(
+            self.jobs,
+            key=lambda job: getattr(job, "priority", 0),
+            reverse=True
+        )
 
-
-    def run(self) -> None:
-
-        threads: List[threading.Thread] = []
-
-        for job in self.jobs:
-
+        for job in sorted_jobs:
             t = threading.Thread(target=self.run_job, args=(job,))
-
-            threads.append(t)
-
+            self.threads.append(t)
             t.start()
 
-
-        for t in threads:
-
+        for t in self.threads:
             t.join()
